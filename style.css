@@ -5,3 +5,77 @@ Author: Child Theme Configurator
 Version: 7.0.4.1727100546
 Updated: 2024-09-23 17:09:06
 */
+
+/* Checkout: keep the order summary visible and move it to the left column. */
+.woocommerce-checkout form.checkout {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 30px;
+}
+
+.woocommerce-checkout form.checkout #order_review_heading,
+.woocommerce-checkout form.checkout #order_review {
+	order: 1;
+	flex: 0 0 calc(42% - 15px);
+	max-width: calc(42% - 15px);
+}
+
+.woocommerce-checkout form.checkout #customer_details {
+	order: 2;
+	flex: 1 1 calc(58% - 15px);
+	max-width: calc(58% - 15px);
+}
+
+.woocommerce-checkout form.checkout #order_review {
+	position: sticky;
+	top: 110px;
+	z-index: 3;
+}
+
+.woocommerce-checkout .gelikon-hidden-for-pickup {
+	display: none !important;
+}
+
+.woocommerce-checkout #order_review .gelikon-delivery-choice {
+	background: #fff8ed;
+	border: 2px solid #e4a853;
+	border-radius: 12px;
+	padding: 16px;
+}
+
+.woocommerce-checkout #order_review .gelikon-delivery-title {
+	font-size: 18px;
+	font-weight: 700;
+	line-height: 1.25;
+	margin-bottom: 4px;
+}
+
+.woocommerce-checkout #order_review .gelikon-delivery-hint {
+	color: #8a5a16;
+	font-size: 13px;
+	font-weight: 600;
+	margin-bottom: 12px;
+}
+
+.woocommerce-checkout #order_review .woocommerce-shipping-methods li,
+.woocommerce-checkout #order_review .gelikon-delivery-choice label {
+	cursor: pointer;
+	font-weight: 600;
+}
+
+@media (max-width: 991px) {
+	.woocommerce-checkout form.checkout {
+		display: block;
+	}
+
+	.woocommerce-checkout form.checkout #order_review_heading,
+	.woocommerce-checkout form.checkout #order_review,
+	.woocommerce-checkout form.checkout #customer_details {
+		max-width: none;
+	}
+
+	.woocommerce-checkout form.checkout #order_review {
+		position: static;
+	}
+}

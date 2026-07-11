@@ -24,12 +24,123 @@ add_action( 'wp_enqueue_scripts', 'chld_thm_cfg_parent_css', 10 );
 if ( !function_exists( 'child_theme_configurator_css' ) ):
     function child_theme_configurator_css() {
         wp_enqueue_style( 'chld_thm_cfg_child', trailingslashit( get_stylesheet_directory_uri() ) . 'style.css', array(), '1.0' );
-        wp_enqueue_script( 'customJs2', trailingslashit( get_stylesheet_directory_uri() ) . 'custom.js', array('jquery'), '1.55', true );
+        wp_enqueue_script( 'customJs2', trailingslashit( get_stylesheet_directory_uri() ) . 'custom.js', array('jquery'), gelikon_checkout_assets_version(), true );
     }
 endif;
 add_action( 'wp_enqueue_scripts', 'child_theme_configurator_css', 10 );
 // END ENQUEUE PARENT ACTION
 
+
+/**
+ * Checkout tweaks: pickup flow and order review layout.
+ */
+function gelikon_checkout_assets_version() {
+	return '1.56';
+}
+
+function gelikon_is_pickup_from_posted_data( $posted_data = null ) {
+	if ( null === $posted_data ) {
+		$posted_data = $_POST;
+	}
+
+	$shipping_methods = array();
+
+	if ( isset( $posted_data['shipping_method'] ) ) {
+		$shipping_methods = (array) wp_unslash( $posted_data['shipping_method'] );
+	}
+
+	foreach ( $shipping_methods as $shipping_method ) {
+		$shipping_method = wc_clean( $shipping_method );
+
+		if ( false !== strpos( $shipping_method, 'local_pickup' ) ) {
+			return true;
+		}
+	}
+
+	$possible_fields = array(
+		'billing_delivery_type',
+		'billing_delivery_method',
+		'billing__delivery',
+		'billing_delivery',
+		'delivery_type',
+		'delivery_method',
+		'order_delivery_type',
+	);
+
+	foreach ( $possible_fields as $field_name ) {
+		if ( empty( $posted_data[ $field_name ] ) ) {
+			continue;
+		}
+
+		$field_value = mb_strtolower( wc_clean( wp_unslash( $posted_data[ $field_name ] ) ) );
+
+		if (
+			false !== strpos( $field_value, 'самовывоз' ) ||
+			false !== strpos( $field_value, 'samovyvoz' ) ||
+			false !== strpos( $field_value, 'pickup' ) ||
+			false !== strpos( $field_value, 'local_pickup' )
+		) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+function gelikon_checkout_make_delivery_address_optional_for_pickup( $fields ) {
+	$posted_data = $_POST;
+
+	if ( isset( $_POST['post_data'] ) ) {
+		parse_str( wp_unslash( $_POST['post_data'] ), $posted_data );
+	}
+
+	if ( ! gelikon_is_pickup_from_posted_data( $posted_data ) ) {
+		return $fields;
+	}
+
+	$address_fields = array( 'billing_address_1', 'billing_address_2', 'shipping_address_1', 'shipping_address_2' );
+
+	foreach ( $address_fields as $field_name ) {
+		$field_group = 0 === strpos( $field_name, 'shipping_' ) ? 'shipping' : 'billing';
+
+		if ( isset( $fields[ $field_group ][ $field_name ] ) ) {
+			$fields[ $field_group ][ $field_name ]['required'] = false;
+		}
+	}
+
+	return $fields;
+}
+add_filter( 'woocommerce_checkout_fields', 'gelikon_checkout_make_delivery_address_optional_for_pickup', 20 );
+
+function gelikon_checkout_validate_delivery_method_and_address( $data, $errors ) {
+	$chosen_shipping_methods = isset( $data['shipping_method'] ) ? array_filter( (array) $data['shipping_method'] ) : array();
+	$has_delivery_choice     = ! empty( $chosen_shipping_methods );
+
+	foreach ( $data as $field_name => $field_value ) {
+		if ( ! is_string( $field_name ) || empty( $field_value ) ) {
+			continue;
+		}
+
+		if ( preg_match( '/(delivery|shipping).*(type|method)|billing__delivery/', $field_name ) ) {
+			$has_delivery_choice = true;
+			break;
+		}
+	}
+
+	if ( ! $has_delivery_choice ) {
+		$errors->add( 'delivery_method_required', 'Пожалуйста, выберите способ получения заказа.' );
+	}
+
+	if ( gelikon_is_pickup_from_posted_data( $data ) ) {
+		foreach ( array( 'billing_address_1', 'shipping_address_1' ) as $address_field ) {
+			$error_code = 'required-field';
+			if ( method_exists( $errors, 'remove' ) ) {
+				$errors->remove( $error_code );
+			}
+		}
+	}
+}
+add_action( 'woocommerce_after_checkout_validation', 'gelikon_checkout_validate_delivery_method_and_address', 20, 2 );
 
 require get_theme_file_path() . '/woocommerce-order-status.php';
 
@@ -100,7 +211,7 @@ function add_php_data() { ?>
 	.custom-class--249>*{position:relative;z-index:1}
     .custom-class--249:after{content:'';background-color:#fff;position:absolute;left:0;top:0;width:100%;height:100%}
     </style>
-<? }
+<?php }
 
 add_filter('admin_footer', 'add_php_data');
 // Уберёт hentry из HTML
